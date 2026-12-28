@@ -96,6 +96,8 @@ export interface ChainTransfer {
   amount: bigint;
   from: string;
   confirmations: number;
+  /** وقت الكتلة التي تضمنت التحويل. */
+  timestamp: Date;
 }
 
 /**
@@ -153,11 +155,24 @@ export async function verifyBep20Transfer(params: {
     const to = norm(log.topics[2] ?? "").slice(-40);
     if (to !== target.slice(-40)) continue;
 
+    const block = await rpc<{ timestamp: string } | null>(
+      "eth_getBlockByNumber",
+      [receipt.blockNumber, false],
+    );
+    if (!block) {
+      throw new AppError(
+        "chain_unreachable",
+        "تعذّر قراءة وقت المعاملة — حاول بعد قليل.",
+        502,
+      );
+    }
+
     return {
       token: token.sym,
       amount: toInternalAmount(log.data, token.decimals),
       from: "0x" + norm(receipt.from),
       confirmations,
+      timestamp: new Date(Number(BigInt(block.timestamp)) * 1000),
     };
   }
 

@@ -49,7 +49,7 @@ export async function previewCoupon(params: {
   if (!row || !row.isActive) throw invalid();
 
   // فحص تخصيص الكوبون لمنتج معين
-  if (row.productId && params.productId && row.productId !== params.productId) {
+  if (row.productId && row.productId !== params.productId) {
     throw new AppError(
       "coupon_product_mismatch",
       "هذا الكوبون مخصص لمنتج آخر ولا ينطبق على هذا المنتج.",

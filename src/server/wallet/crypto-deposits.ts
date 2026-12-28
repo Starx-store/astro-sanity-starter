@@ -113,6 +113,9 @@ export async function createCryptoDeposit(params: {
   );
 }
 
+/** هامش لفرق التوقيت بين ساعة الخادم ووقت الكتلة. */
+const CLOCK_SKEW_MS = 2 * 60_000;
+
 /**
  * التحقق من معاملة وإضافة الرصيد — كل الفحوص على السلسلة، بلا تدخل يدوي.
  */
@@ -175,6 +178,16 @@ export async function verifyCryptoDeposit(params: {
     toAddress: config.address,
     minConfirmations: config.minConfirmations,
   });
+
+  // التحويل يجب أن يأتي بعد إنشاء الطلب — وإلا أمكن المطالبة بتحويل قديم
+  // غير مستخدم يطابق المبلغ.
+  if (transfer.timestamp.getTime() < deposit.createdAt.getTime() - CLOCK_SKEW_MS) {
+    throw new WalletError(
+      "tx_too_old",
+      "هذا التحويل تم قبل إنشاء طلب الشحن فلا يمكن اعتماده آليًا — تواصل مع الدعم.",
+      422,
+    );
+  }
 
   // 2) المبلغ يجب أن يطابق المبلغ الفريد المخصّص لهذا الطلب تمامًا.
   const expected = parseAmount(deposit.amount);

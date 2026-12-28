@@ -439,6 +439,7 @@ export async function createOrder(params: {
         code: params.couponCode,
         userId: params.userId,
         total: priced.total,
+        productId: priced.product.id,
       })
     : null;
   const finalTotal = coupon ? coupon.newTotal : priced.total;
