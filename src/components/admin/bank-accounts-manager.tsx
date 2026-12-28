@@ -185,7 +185,7 @@ export function BankAccountsManager({
         <Button onClick={() => handleOpenForm()}>{t.add}</Button>
       </div>
 
-      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
+      {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
 
       {isFormOpen && (
         <Card className="p-6 mb-6">
@@ -266,7 +266,7 @@ export function BankAccountsManager({
               <div>
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="font-bold text-lg">{account.bankName}</h3>
-                  <Badge variant={account.isActive ? "success" : "neutral"} className="cursor-pointer" onClick={() => toggleActive(account)}>
+                  <Badge tone={account.isActive ? "success" : "neutral"} className="cursor-pointer" onClick={() => toggleActive(account)}>
                     {account.isActive ? t.active : t.inactive}
                   </Badge>
                 </div>

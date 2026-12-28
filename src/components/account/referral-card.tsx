@@ -76,7 +76,7 @@ export function ReferralCard() {
           <label className="text-sm font-medium">{t.yourLink}</label>
           <div className="flex items-center gap-2">
             <Input readOnly value={link} dir="ltr" className="flex-1 font-mono text-sm" />
-            <Button variant="secondary" onClick={copyToClipboard} className="shrink-0 gap-2">
+            <Button variant="subtle" onClick={copyToClipboard} className="shrink-0 gap-2">
               {copied ? <Badge tone="success">{t.copied}</Badge> : <><Copy className="h-4 w-4" /> {t.copy}</>}
             </Button>
           </div>

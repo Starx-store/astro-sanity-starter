@@ -3,7 +3,9 @@ import { validateApiKey } from "@/server/api-keys/service";
 import { db } from "@/server/db";
 import { products, productPackages, productQuantityConfig, categories, orders, wallets } from "@/server/db/schema";
 import { eq, inArray } from "drizzle-orm";
-import { createOrder } from "@/server/orders/service";
+import { createOrder, customerCancelOrder } from "@/server/orders/service";
+import { AppError } from "@/server/errors";
+import { assignServiceIds, getNumericServiceId } from "@/lib/smm";
 import { randomUUID } from "crypto";
 import { displayAmount } from "@/lib/money";
 
@@ -14,20 +16,6 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
 };
-
-/**
- * Generate a 100% numeric integer ID for SMM panel compatibility.
- * SMM Panels (PerfectPanel, SmartPanel) require integer service IDs.
- */
-function getNumericServiceId(uuidStr: string): number {
-  let hash = 0;
-  for (let i = 0; i < uuidStr.length; i++) {
-    const char = uuidStr.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return (Math.abs(hash) % 89999) + 10000;
-}
 
 /** Extract numeric integer ID from orderNo or UUID for response */
 function getNumericOrderId(ord: { id: string; orderNo: string }): number {
@@ -174,9 +162,11 @@ async function handleRequest(req: NextRequest) {
       let packageId: string | undefined = undefined;
       let qtyStr: string | undefined = quantity ? String(quantity) : undefined;
 
+      const serviceIds = assignServiceIds([...allPkgs, ...allProds]);
+
       // 1. Check matching package by UUID or by numeric integer ID
       const targetPkg = allPkgs.find(
-        (pkg) => pkg.id === serviceId || String(getNumericServiceId(pkg.id)) === serviceId
+        (pkg) => pkg.id === serviceId || String(serviceIds.get(pkg.id)) === serviceId
       );
 
       if (targetPkg) {
@@ -188,7 +178,7 @@ async function handleRequest(req: NextRequest) {
       } else {
         // 2. Check matching product by UUID or by numeric integer ID
         const targetProd = allProds.find(
-          (prod) => prod.id === serviceId || String(getNumericServiceId(prod.id)) === serviceId
+          (prod) => prod.id === serviceId || String(serviceIds.get(prod.id)) === serviceId
         );
 
         if (targetProd) {
@@ -253,9 +243,9 @@ async function handleRequest(req: NextRequest) {
         return NextResponse.json(
           {
             charge: displayAmount(ord.totalPrice),
-            start_count: "3572",
+            start_count: "0",
             status: mapSmmStatus(ord.status),
-            remains: ord.quantity ? displayAmount(ord.quantity) : "0",
+            remains: remainsFor(ord),
             currency: "USD",
           },
           { status: 200, headers: CORS_HEADERS }
@@ -271,9 +261,9 @@ async function handleRequest(req: NextRequest) {
           if (ord) {
             responseMap[id] = {
               charge: displayAmount(ord.totalPrice),
-              start_count: "3572",
+              start_count: "0",
               status: mapSmmStatus(ord.status),
-              remains: ord.quantity ? displayAmount(ord.quantity) : "0",
+              remains: remainsFor(ord),
               currency: "USD",
             };
           } else {
@@ -290,76 +280,40 @@ async function handleRequest(req: NextRequest) {
       );
     }
 
-    // --- Action 5: Refill ---
-    if (action === "refill") {
-      const orderId = body.order ? String(body.order).trim() : null;
-      const orderIdsParam = body.orders ? String(body.orders).trim() : null;
-
-      const userOrders = await db.select().from(orders).where(eq(orders.userId, user.id));
-
-      if (orderId) {
-        const ord = findOrderByIdOrNo(userOrders, orderId);
-        if (!ord) {
-          return NextResponse.json(
-            { error: "Incorrect order ID" },
-            { status: 200, headers: CORS_HEADERS }
-          );
-        }
-        return NextResponse.json(
-          { refill: String(getNumericOrderId(ord)) },
-          { status: 200, headers: CORS_HEADERS }
-        );
-      }
-
-      if (orderIdsParam) {
-        const ids = orderIdsParam.split(",").map((s) => s.trim()).filter(Boolean);
-        const responseList = ids.map((id, index) => {
-          const ord = findOrderByIdOrNo(userOrders, id);
-          if (ord) {
-            return { order: Number(id) || id, refill: index + 1 };
-          }
-          return { order: Number(id) || id, refill: { error: "Incorrect order ID" } };
-        });
-        return NextResponse.json(responseList, { status: 200, headers: CORS_HEADERS });
-      }
-    }
-
-    // --- Action 6: Refill Status ---
-    if (action === "refill_status") {
-      const refillId = body.refill ? String(body.refill).trim() : null;
-      const refillsParam = body.refills ? String(body.refills).trim() : null;
-
-      if (refillId) {
-        return NextResponse.json(
-          { status: "Completed" },
-          { status: 200, headers: CORS_HEADERS }
-        );
-      }
-
-      if (refillsParam) {
-        const ids = refillsParam.split(",").map((s) => s.trim()).filter(Boolean);
-        const responseList = ids.map((id) => ({
-          refill: Number(id) || id,
-          status: "Completed",
-        }));
-        return NextResponse.json(responseList, { status: 200, headers: CORS_HEADERS });
-      }
+    // --- Actions 5/6: Refill — غير مدعوم؛ لا نرد بنجاح وهمي ---
+    if (action === "refill" || action === "refill_status") {
+      return NextResponse.json(
+        { error: "Refill is not available" },
+        { status: 200, headers: CORS_HEADERS }
+      );
     }
 
     // --- Action 7: Cancel ---
     if (action === "cancel") {
       const orderIdsParam = body.orders ? String(body.orders).trim() : null;
-      const userOrders = await db.select().from(orders).where(eq(orders.userId, user.id));
 
       if (orderIdsParam) {
+        const userOrders = await db.select().from(orders).where(eq(orders.userId, user.id));
         const ids = orderIdsParam.split(",").map((s) => s.trim()).filter(Boolean);
-        const responseList = ids.map((id, index) => {
-          const ord = findOrderByIdOrNo(userOrders, id);
-          if (ord) {
-            return { order: Number(id) || id, cancel: 1 };
+        const responseList: { order: number | string; cancel: 1 | { error: string } }[] = [];
+
+        // بالتتابع: كل إلغاء معاملة مالية تقفل صف المحفظة نفسه.
+        for (const id of ids) {
+          const order = Number(id) || id;
+          const matches = userOrders.filter((o) => findOrderByIdOrNo([o], id));
+          // رقم يطابق أكثر من طلب: لا نلغي بالتخمين.
+          if (matches.length !== 1) {
+            responseList.push({ order, cancel: { error: "Incorrect order ID" } });
+            continue;
           }
-          return { order: Number(id) || id, cancel: { error: "Incorrect order ID" } };
-        });
+          try {
+            await customerCancelOrder({ orderId: matches[0].id, userId: user.id });
+            responseList.push({ order, cancel: 1 });
+          } catch (err) {
+            const error = err instanceof AppError ? err.message : "Cancel failed";
+            responseList.push({ order, cancel: { error } });
+          }
+        }
         return NextResponse.json(responseList, { status: 200, headers: CORS_HEADERS });
       }
     }
@@ -404,6 +358,11 @@ async function handleServicesCatalog(headers: Record<string, string>) {
       cancel: boolean;
     }> = [];
 
+    const serviceIds = assignServiceIds([
+      ...(await db.select({ id: productPackages.id, createdAt: productPackages.createdAt }).from(productPackages)),
+      ...(await db.select({ id: products.id, createdAt: products.createdAt }).from(products)),
+    ]);
+
     for (const p of allProducts) {
       const catName = p.categoryName || "General Services";
 
@@ -417,14 +376,14 @@ async function handleServicesCatalog(headers: Record<string, string>) {
           if (pkg.isAvailable) {
             const rawRate = Number(pkg.salePrice || 0);
             servicesList.push({
-              service: getNumericServiceId(pkg.id),
+              service: serviceIds.get(pkg.id)!,
               name: `${p.name} - ${pkg.name}`,
               type: "Default",
               category: catName,
               rate: rawRate.toFixed(2),
               min: "1",
               max: "10000",
-              refill: true,
+              refill: false,
               cancel: true,
             });
           }
@@ -439,14 +398,14 @@ async function handleServicesCatalog(headers: Record<string, string>) {
         if (cfg) {
           const rawRate = Number(cfg.pricePer1000 || 0);
           servicesList.push({
-            service: getNumericServiceId(p.id),
+            service: serviceIds.get(p.id)!,
             name: p.name,
             type: "Default",
             category: catName,
             rate: rawRate.toFixed(2),
             min: displayAmount(cfg.minQty || "1"),
             max: cfg.maxQty ? displayAmount(cfg.maxQty) : "1000000",
-            refill: true,
+            refill: false,
             cancel: true,
           });
         }
@@ -467,6 +426,12 @@ function findOrderByIdOrNo(ordersList: any[], queryId: string) {
     if (ord.orderNo.replace(/\D/g, "") === q) return true;
     return false;
   });
+}
+
+/** لا تقدّم جزئيًا لدينا: المنتهي (مكتمل أو مسترجع) لا يتبقى فيه شيء. */
+function remainsFor(ord: { status: string; quantity: string | null }): string {
+  if (ord.status === "completed" || ord.status === "refunded") return "0";
+  return ord.quantity ? displayAmount(ord.quantity) : "0";
 }
 
 function mapSmmStatus(status: string): string {

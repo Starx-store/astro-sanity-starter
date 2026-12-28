@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireApiPermission(PERMISSIONS.usersView);
+    await requireApiPermission(PERMISSIONS.usersManage);
 
     const referrerUser = alias(usersTable, "referrerUser");
     const referredUser = alias(usersTable, "referredUser");

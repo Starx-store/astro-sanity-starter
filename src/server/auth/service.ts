@@ -78,7 +78,8 @@ export async function registerUser(
         email,
         phone: input.phone ? input.phone : null,
         passwordHash,
-        emailVerifiedAt: requireVerification ? null : new Date(),
+        // لا يُعلَّم البريد متحققًا إلا بإثبات فعلي (رمز/رابط/جوجل).
+        emailVerifiedAt: null,
       })
       .returning();
 
@@ -165,8 +166,7 @@ export async function loginUser(input: {
     );
   }
 
-  const ok = await verifyPassword(input.password, user.passwordHash);
-  if (!ok) {
+  const recordFailure = async () => {
     const failed = user.failedLoginCount + 1;
     const locked =
       failed >= MAX_FAILED_LOGINS
@@ -176,6 +176,11 @@ export async function loginUser(input: {
       .update(users)
       .set({ failedLoginCount: failed, lockedUntil: locked })
       .where(eq(users.id, user.id));
+  };
+
+  const ok = await verifyPassword(input.password, user.passwordHash);
+  if (!ok) {
+    await recordFailure();
     throw invalid();
   }
 
@@ -189,6 +194,7 @@ export async function loginUser(input: {
       );
     }
     if (!verifyLoginTotp(user, input.totp)) {
+      await recordFailure();
       throw new AuthError("2fa_invalid", "رمز المصادقة الثنائية غير صحيح.", 401);
     }
   }
@@ -367,7 +373,8 @@ export async function resetPassword(
   await db.transaction(async (tx) => {
     await tx
       .update(users)
-      .set({ passwordHash })
+      // رابط الاستعادة وصل للبريد ⇒ ملكيته مثبتة.
+      .set({ passwordHash, emailVerifiedAt: now })
       .where(eq(users.id, record.userId));
     await tx
       .update(passwordResets)
@@ -431,7 +438,8 @@ export async function findOrCreateGuestUser(rawEmail: string): Promise<User> {
         name,
         email,
         passwordHash,
-        emailVerifiedAt: new Date(),
+        // الشراء كزائر لا يثبت ملكية البريد.
+        emailVerifiedAt: null,
       })
       .returning();
 

@@ -57,7 +57,7 @@ const client =
     max_lifetime: 60 * 5,
     connect_timeout: 10,
     // شبكة أمان: أي استعلام يتجاوز 20 ثانية يفشل بدل أن تعلق الصفحة دقائق.
-    connection: { statement_timeout: "20000" },
+    connection: { statement_timeout: 20000 },
     // تحويل NUMERIC يبقى كسلسلة نصية افتراضيًا في postgres.js — نحافظ على ذلك للدقة المالية.
   });
 

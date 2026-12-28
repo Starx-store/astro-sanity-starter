@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/server/db";
 import { orders, products } from "@/server/db/schema";
-import { eq, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { getSessionUser } from "@/server/auth/session";
+import { isUuid } from "@/lib/utils";
 import { displayAmount } from "@/lib/money";
 import { formatDate } from "@/lib/utils";
 
@@ -33,6 +35,11 @@ export async function POST(req: Request) {
     const orderMatch = text.match(/ORD-[A-Z0-9-]+/i) || text.match(/[a-f0-9-]{8,36}/i);
     if (orderMatch) {
       const searchNo = orderMatch[0].trim();
+      // تفاصيل الطلب لصاحبه فقط.
+      const user = await getSessionUser();
+      if (!user) {
+        return NextResponse.json({ reply: "سجّل الدخول أولًا للاستعلام عن طلباتك." });
+      }
       const [ord] = await db
         .select({
           orderNo: orders.orderNo,
@@ -43,7 +50,14 @@ export async function POST(req: Request) {
         })
         .from(orders)
         .innerJoin(products, eq(products.id, orders.productId))
-        .where(or(eq(orders.orderNo, searchNo), eq(orders.id, searchNo)))
+        .where(
+          and(
+            eq(orders.userId, user.id),
+            isUuid(searchNo)
+              ? eq(orders.id, searchNo)
+              : eq(orders.orderNo, searchNo.toUpperCase()),
+          ),
+        )
         .limit(1);
 
       if (ord) {

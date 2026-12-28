@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ZodError, type ZodSchema } from "zod";
+import { ZodError, type ZodType, type ZodTypeDef } from "zod";
 import { AppError } from "@/server/errors";
 
 export type FieldErrors = Record<string, string>;
@@ -31,7 +31,8 @@ export function jsonError(
 /** يقرأ ويتحقق من جسم الطلب JSON مقابل مخطط Zod. */
 export async function parseBody<T>(
   req: Request,
-  schema: ZodSchema<T>,
+  // نوع المخرجات T؛ المدخلات قد تختلف (default/transform).
+  schema: ZodType<T, ZodTypeDef, unknown>,
 ): Promise<
   | { success: true; data: T }
   | { success: false; response: NextResponse }

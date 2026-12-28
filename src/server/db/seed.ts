@@ -9,6 +9,7 @@
  * متغيرات اختيارية: SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_ADMIN_NAME
  */
 import "dotenv/config";
+import { randomBytes } from "crypto";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -58,7 +59,9 @@ async function main() {
     process.env.SEED_ADMIN_EMAIL ?? "admin@evo.store"
   ).toLowerCase();
   const adminName = process.env.SEED_ADMIN_NAME ?? "مدير Evo";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin12345";
+  // لا كلمة مرور افتراضية معروفة: إن لم تُحدَّد تُولَّد عشوائيًا وتُطبع مرة واحدة.
+  const providedPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  const adminPassword = providedPassword || randomBytes(12).toString("base64url");
 
   const existing = await db
     .select({ id: users.id })
@@ -80,7 +83,11 @@ async function main() {
       })
       .returning();
     await db.insert(wallets).values({ userId: admin.id, currency: "USD" });
-    console.log(`  ✓ تم إنشاء حساب الأدمن: ${adminEmail} (كلمة المرور من SEED_ADMIN_PASSWORD)`);
+    console.log(
+      providedPassword
+        ? `  ✓ تم إنشاء حساب الأدمن: ${adminEmail} (كلمة المرور من SEED_ADMIN_PASSWORD)`
+        : `  ✓ تم إنشاء حساب الأدمن: ${adminEmail}\n  كلمة المرور (تظهر مرة واحدة): ${adminPassword}`,
+    );
   } else {
     console.log(`  • الأدمن موجود مسبقًا: ${adminEmail}`);
   }
