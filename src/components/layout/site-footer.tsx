@@ -7,6 +7,7 @@ const T = {
     tagline: "متجر المنتجات والخدمات الرقمية عبر محفظة داخلية آمنة.",
     products: "المنتجات",
     support: "الدعم",
+    news: "الأخبار والتحديثات",
     terms: "الشروط والأحكام",
     privacy: "سياسة الخصوصية",
     rights: "جميع الحقوق محفوظة.",
@@ -15,6 +16,7 @@ const T = {
     tagline: "Digital products and services, powered by a secure built-in wallet.",
     products: "Products",
     support: "Support",
+    news: "News & Updates",
     terms: "Terms & Conditions",
     privacy: "Privacy Policy",
     rights: "All rights reserved.",
@@ -38,7 +40,7 @@ export async function SiteFooter() {
               {t.products}
             </Link>
             <Link href="/news" className="hover:text-foreground font-semibold text-gold">
-              📰 {t.news || "الأخبار والتحديثات"}
+              📰 {t.news}
             </Link>
             <Link href="/support" className="hover:text-foreground">
               {t.support}

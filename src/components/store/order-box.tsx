@@ -240,7 +240,7 @@ export function OrderBox(props: {
 
   if (!props.orderable) {
     return (
-      <Alert tone="warning" title={t.unavailable}>
+      <Alert tone="warning">
         {t.unavailable}
       </Alert>
     );
@@ -363,7 +363,7 @@ export function OrderBox(props: {
             <Input
               id={`rf-${f.key}`}
               type={f.type === "number" ? "text" : f.type}
-              dir={f.type === "text" || f.type === "textarea" ? undefined : "ltr"}
+              dir={f.type === "text" ? undefined : "ltr"}
               value={inputs[f.key] ?? ""}
               onChange={(e) =>
                 setInputs((s) => ({ ...s, [f.key]: e.target.value }))

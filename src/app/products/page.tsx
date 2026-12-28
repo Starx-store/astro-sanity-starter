@@ -17,7 +17,6 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -151,7 +150,7 @@ export default async function ProductsPage(
         <div className="mb-8 flex flex-wrap gap-2">
           <Link href="/products">
             <Badge
-              variant={!activeCat ? "default" : "outline"}
+              tone={!activeCat ? "gold" : "neutral"}
               className="cursor-pointer px-3.5 py-1.5 text-xs font-bold"
             >
               {t.all}
@@ -160,7 +159,7 @@ export default async function ProductsPage(
           {cats.map((c) => (
             <Link key={c.id} href={`/products?cat=${encodeURIComponent(c.slug)}`}>
               <Badge
-                variant={activeCat?.id === c.id ? "default" : "outline"}
+                tone={activeCat?.id === c.id ? "gold" : "neutral"}
                 className="cursor-pointer px-3.5 py-1.5 text-xs font-bold"
               >
                 {c.name}
@@ -219,11 +218,8 @@ export default async function ProductsPage(
                         </h2>
                         {p.status !== "active" && (
                           <Badge
-                            variant="secondary"
-                            className={cn(
-                              "text-[10px]",
-                              p.status === "out_of_stock" && "bg-destructive/10 text-destructive",
-                            )}
+                            tone={p.status === "out_of_stock" ? "danger" : "neutral"}
+                            className="text-[10px]"
                           >
                             {st.label}
                           </Badge>

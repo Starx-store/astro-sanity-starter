@@ -108,7 +108,7 @@ export async function getReferralStats(userId: string) {
 }
 
 export async function getTraderReferralCode(): Promise<string | null> {
-  const code = await getSetting("referral.trader_code");
+  const code = await getSetting<string | null>("referral.trader_code", null);
   return code ? String(code) : null;
 }
 

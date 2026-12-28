@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
 import { users, wallets } from "@/server/db/schema";
 import { AuthError } from "./service";
-import { createSession } from "./session";
+import { createSession, revokeAllSessions } from "./session";
 import { appBaseUrl } from "@/server/base-url";
 
 /**
@@ -141,11 +141,23 @@ export async function loginWithGoogle(code: string): Promise<{ userId: string }>
     if (byEmail.status === "banned") {
       throw new AuthError("account_disabled", "هذا الحساب موقوف.", 403);
     }
+    // حساب لم يُثبت منشئه ملكية البريد: قد يكون أنشأه غيرُ صاحبه، فتُلغى كل
+    // وسائل دخوله السابقة قبل تسليمه لمن أثبت الملكية عبر جوجل.
+    const unproven = !byEmail.emailVerifiedAt;
+    if (unproven) await revokeAllSessions(byEmail.id);
     await db
       .update(users)
       .set({
         googleId: profile.sub,
         emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date(),
+        ...(unproven
+          ? {
+              passwordHash: null,
+              apiKey: null,
+              twoFactorEnabled: false,
+              twoFactorSecret: null,
+            }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(users.id, byEmail.id));

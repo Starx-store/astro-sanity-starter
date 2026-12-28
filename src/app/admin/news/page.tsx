@@ -188,28 +188,28 @@ export default function AdminNewsPage() {
         <div className="flex items-center gap-2 overflow-x-auto">
           <Button
             size="sm"
-            variant={categoryFilter === "all" ? "default" : "outline"}
+            variant={categoryFilter === "all" ? "primary" : "outline"}
             onClick={() => setCategoryFilter("all")}
           >
             الكل ({articles.length})
           </Button>
           <Button
             size="sm"
-            variant={categoryFilter === "update" ? "default" : "outline"}
+            variant={categoryFilter === "update" ? "primary" : "outline"}
             onClick={() => setCategoryFilter("update")}
           >
             🔔 تحديثات ({articles.filter((a) => a.category === "update").length})
           </Button>
           <Button
             size="sm"
-            variant={categoryFilter === "tip" ? "default" : "outline"}
+            variant={categoryFilter === "tip" ? "primary" : "outline"}
             onClick={() => setCategoryFilter("tip")}
           >
             💡 نصائح ({articles.filter((a) => a.category === "tip").length})
           </Button>
           <Button
             size="sm"
-            variant={categoryFilter === "news" ? "default" : "outline"}
+            variant={categoryFilter === "news" ? "primary" : "outline"}
             onClick={() => setCategoryFilter("news")}
           >
             📰 أخبار ({articles.filter((a) => a.category === "news").length})

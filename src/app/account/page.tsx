@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/utils";
 import { isStaffOrAdmin } from "@/server/auth/rbac";
 import { getUserTierInfo, TIER_META, tierLabel } from "@/server/account/tier";
 import { getLocale } from "@/server/locale";
+import { isEmailConfigured } from "@/server/email";
 import { ReferralCard } from "@/components/account/referral-card";
 import { ApiKeyCard } from "@/components/account/api-key-card";
 import { ensureReferralCode } from "@/server/referrals/service";
@@ -138,7 +139,7 @@ export default async function AccountPage() {
           <LogoutButton />
         </div>
 
-        {!user.emailVerifiedAt && (
+        {!user.emailVerifiedAt && isEmailConfigured() && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4">
             <p className="text-sm">{t.verifyNote}</p>
             <Link href="/verify">

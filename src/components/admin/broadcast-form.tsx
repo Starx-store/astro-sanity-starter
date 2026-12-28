@@ -78,9 +78,9 @@ export function BroadcastForm() {
         <p className="text-sm text-muted">{t.desc}</p>
       </CardHeader>
       <CardContent>
-        {error && <Alert variant="danger" className="mb-4">{error}</Alert>}
+        {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
         {successCount !== null && (
-          <Alert variant="success" className="mb-4">{t.success(successCount)}</Alert>
+          <Alert tone="success" className="mb-4">{t.success(successCount)}</Alert>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <Field label={t.subject} error={fieldErrors.title}>

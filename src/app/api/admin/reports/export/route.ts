@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePagePermission } from "@/server/auth/current-user";
+import { requireApiPermission } from "@/server/auth/api";
+import { handleError } from "@/server/http";
+import { csvCell } from "@/lib/csv";
 import { PERMISSIONS } from "@/server/auth/rbac";
 import { db } from "@/server/db";
 import { orders, depositRequests, users } from "@/server/db/schema";
@@ -7,11 +9,18 @@ import { eq, desc } from "drizzle-orm";
 import { displayAmount, parseAmount } from "@/lib/money";
 
 export async function GET(req: NextRequest) {
+  try {
+    return await buildReport(req);
+  } catch (err) {
+    return handleError(err);
+  }
+}
+
+async function buildReport(req: NextRequest) {
   const type = req.nextUrl.searchParams.get("type");
   
   if (type === "orders") {
-    const perm = await requirePagePermission(PERMISSIONS.manageOrders);
-    if (!perm.ok) return new NextResponse("Unauthorized", { status: 401 });
+    await requireApiPermission(PERMISSIONS.ordersManage);
     
     const allOrders = await db
       .select({
@@ -36,9 +45,9 @@ export async function GET(req: NextRequest) {
       
       return [
         o.orderNo,
-        o.userName ? `"${o.userName.replace(/"/g, '""')}"` : "",
-        o.userEmail,
-        o.userPhone ?? "",
+        csvCell(o.userName),
+        csvCell(o.userEmail),
+        csvCell(o.userPhone),
         displayAmount(total),
         displayAmount(cost),
         displayAmount(profit),
@@ -56,8 +65,7 @@ export async function GET(req: NextRequest) {
   } 
   
   if (type === "deposits") {
-    const perm = await requirePagePermission(PERMISSIONS.manageDeposits);
-    if (!perm.ok) return new NextResponse("Unauthorized", { status: 401 });
+    await requireApiPermission(PERMISSIONS.depositsReview);
     
     const allDeposits = await db
       .select({
@@ -78,9 +86,9 @@ export async function GET(req: NextRequest) {
     const rows = allDeposits.map(d => {
       return [
         d.id,
-        d.userName ? `"${d.userName.replace(/"/g, '""')}"` : "",
-        d.userEmail,
-        d.userPhone ?? "",
+        csvCell(d.userName),
+        csvCell(d.userEmail),
+        csvCell(d.userPhone),
         displayAmount(parseAmount(d.amount)),
         d.method,
         d.status,
